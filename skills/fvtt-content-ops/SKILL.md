@@ -72,6 +72,13 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - Reference impl: `foundryvtt-mcp/scripts/regen-hexmaps.py` (renderer) + `apply-aligned-scenes.ts` (scene dims + note positions). World S=139 → 1737×1273; region S=364 → 2002×1396. Verify by sampling ALL hex centers against Foundry cell centers (one hex is not enough — all three bugs passed single-point checks).
 - md→HTML converter pattern in `/tmp/hex-journals-payload.py`.
 
+## SWADE ability items on NPC sheets
+
+- Only abilities with `system.subtype = 'special'` render in the NPC sheet's Special Abilities list. Without it they don't render there (or post to chat) — **always set subtype='special'** on imported abilities.
+- SWADE binds ability clicks to `data-action='showItem'` → `document.show()` = chat dump. Luke wanted left-click = sheet open, right-click = chat. Solved with the tiny module `~/repos/fvtt-swade-ability-click/` (deployed to rackpi2 modules dir; enable via Manage Modules, GM only).
+- SWADE source: `showItem` → `document.show()` (chat); `openItem` → `sheet.render()` (sheet). Both exist as static actions on SwadeActorSheetV2 (line ~18707 in swade.js).
+- Full schema for imported ability items (description, notes, subtype, grantsPowers, charges{...}, actions{count:0}) avoids blank chat cards.
+
 ## v14 Note schema (map pins)
 
 - Fields are `entryId` (journal entry) + `pageId` (page) — **there is no `journalId` field on Notes**; updates setting it are silently dropped.
