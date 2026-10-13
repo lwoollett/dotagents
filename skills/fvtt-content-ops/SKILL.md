@@ -91,6 +91,12 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - Character folder `type` must be `Actor` (capitalized) — lowercase fails Folder validation.
 - Level-0 Branded Slave templates: `foundryvtt-mcp/scripts/make-branded-pcs.ts` (folder 'The Branded'; per Progression Mechanics (SWADE): all traits d4, no skills, wildcard:false, wounds.max 1, bennies 0/0, Pace 6, Branded Slave Major hindrance).
 
+## Class Reworks → SWADE conversion (in progress)
+
+- Source: `~/vaults/lwlt/TTRPGs/BrokenWorld/Class Reworks/` — 10 classes × 5 variants (~180-215 lines each, ~9k lines total). Every variant becomes an **edge chain**: signature edge requires its Path edge (already in world.broken-world), level gates map to Ranks (L1→Novice, L2-5→Seasoned, L6-9→Veteran, L10-13→Heroic, L14+→Legendary), level-gated upgrades become separate `Improved <Name>` edges at higher Ranks, no capstones.
+- Conversion rules: THAC0/AC → Fighting/Toughness (never 2e math in descriptions); %/NWP skills → SWADE skills (Salvage/Jury-Rig exist as customs); condense liberally — balance register = official combat edges (Brawler/Frenzy tier); BrokenWorld ecological/AI/failure-mode flavor is preserved verbatim in descriptions.
+- **Workflow**: conversion spec lives at `/tmp/conversion-spec.md` (session-scoped — recreate from this section); convert ONE exemplar variant → Luke reviews the register → then fan out remaining variants in parallel batches; outputs are JSON arrays `{name, type, requirements, description}` imported server-side into `world.broken-world` (see Compendium packs for the reliable route). Subagent delegation works well for the fan-out (one task per class).
+
 ## Compendium packs
 
 - Create via browser console in-world: `CompendiumCollection.createCompendium({type:'Item', name:'<id>', label:'<Label>', system:'swade', package:'world'})` — no server socket event exists for pack creation.
@@ -112,6 +118,7 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - ✅ 4 level-0 Branded Slave PCs in 'The Branded' folder (Branded 4471/58102/7713/60429 — all d4, no skills, Extra, 1 wound, Branded Slave hindrance); world.broken-world compendium (18 items); all 204 actors have creature art.
 - ⏳ Queued: statblock repair for the other 199 actors (regenerate plan in-session); Silken Chain battle scene; nightly backups (one manual: rackpi2:/home/luke/brokenworld-backup-20261012.tar.gz); upstream PR; auto-launch test; Class Reworks conversion (design pass with Luke).
 - 🚫 Exclude: LitRPG/, __pycache__/, Hexes/{brace-artifact}/, ._* AppleDouble files.
+- ⏳ Class Reworks conversion in progress: Dreadnought (Warrior 04) exemplar conversion delegated to a subagent against the spec in this skill — Luke reviews the register before the remaining 47 variants fan out.
 
 ## 2e→SWADE mapping (bestiary)
 
