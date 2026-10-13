@@ -78,6 +78,12 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - **⚠️ FINAL RESOLUTION: Luke fixed grid alignment manually** (a grid size-scale factor ~0.91 in Scene Config — UI-only, invisible in the scene DB dump) after 5 agent attempts. Agent map re-uploads kept invalidating his calibration. **Rule: when a human is also adjusting the live system, stop editing shared state and coordinate first.** Live: world 1737×1273, region 2002×1396, grid.size 139/364 + Luke's scale. Renderer at margin_x=S + even-row offset reproduces the live PNGs pixel-for-pixel — never re-derive geometry or re-upload maps without re-measuring the live scene first.
 - md→HTML converter pattern in `/tmp/hex-journals-payload.py`.
 
+## Item icons (compendium)
+
+- Icons generated with the nvidia-image-gen skill (flux-klein, 512×512, ink-etching style prompts matching ImageGeneration.md) — stored at `worlds/brokenworld/Data/brokenworld-icons/<slug>.png`, bound to item `img`.
+- **SWADE Item create gotcha**: `modifyDocument` Item-create with top-level `requirements`/`description` silently DROPS them (schema ignores unknown top-level keys, ACKs anyway). They must live under `system.requirements.value` / `system.description`. Verify imports by reading back from the pack, not by trusting ACKs.
+- Browser automation vs v14 Foundry: sheet windows are `.application` (NOT `.window-app`); sidebar tabs are `button.ui-control[data-tab=...]`; use `evaluate()` DOM clicks — Playwright locator actionability checks time out on directory entries.
+
 ## SWADE ability items on NPC sheets
 
 - Only abilities with `system.subtype = 'special'` render in the NPC sheet's Special Abilities list. Without it they don't render there (or post to chat) — **always set subtype='special'** on imported abilities.
