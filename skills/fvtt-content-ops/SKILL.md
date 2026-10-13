@@ -26,7 +26,6 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - **NO ComfyUI on the home network** (standing rule) — generation happens on Luke's work rig (4× RTX PRO 6000).
 - `~/Documents/lwlt/TTRPGs/BrokenWorld/Portraits/` holds: `portraits-pack.jsonl` (204 prompts: 2e-ink style bible from ImageGeneration.md + per-creature Visual Description + posture cue; slugged `file` names match actor names), `comfy-batch.py` (stdlib ComfyUI API driver, resumable, skips existing `out/` files), `README-portraits.md` (run sheet).
 - When `Portraits/out/*.png` returns from the rig: set each actor `img` + `prototypeToken.texture.src` = `worlds/brokenworld/Data/portraits/<file>` (upload first), scripted via the MCP fork (update_actor_attributes patches system + prototypeToken dot-paths).
-- Art also gets embedded into the vault docs themselves (`<!-- bestiary-art:start -->` block after each H1, images under `Bestiary/images/<biome>/`).
 
 ## v14 scene gotchas
 
@@ -64,21 +63,29 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 
 ## Mapping pipeline (hexmaps)
 
-- Hex ids are **CCRR** (col,row). Starting region = cols 01–03 × rows 05–08. 100 hex docs → 66 unique cells (0306 crash-site beats "Buried Spire" — flagged).
-- PIL pointy-top odd-r; scene `grid:{type:2,size:round(w),distance:6,units:"mi"}`; notes absolute-positioned at drawn centers.
+- Hex ids are **CCRR** (col,row). Starting region = cols 01–03 × rows 05–08. 100 hex docs → 66 unique cells.
+- **0306 = The Crash Site** (resolved 2026-10-13: Buried Spire moved into 0508 The Sporewood — spire buried beneath the fungi, Fungal Queen as gatekeeper; old Spire doc archived, Canopy Bridges connections fixed).
+- **Pointy-top odd-r geometry (three stacked bugs before this was right — do not regress):**
+  1. grid.size S = hex WIDTH; hex height H = 2/√3·S; row pitch = H·0.75 = 0.866·S (0.75·S is the flat-top formula — wrong).
+  2. **Offset-row parity: Foundry HEXODDR offsets 0-based ODD rows = 1-based EVEN rows.** Offsetting 1-based odd rows yields a half-cell-flipped lattice (grid seams bisect drawn hexes).
+  3. Origin: hex 0101 center must coincide with Foundry cell (1,0) center → margin_x = S, margin_y = 0; title/legend are overlay boxes, excluded from lattice math.
+- Reference impl: `foundryvtt-mcp/scripts/regen-hexmaps.py` (renderer) + `apply-aligned-scenes.ts` (scene dims + note positions). World S=139 → 1737×1273; region S=364 → 2002×1396. Verify by sampling ALL hex centers against Foundry cell centers (one hex is not enough — all three bugs passed single-point checks).
 - md→HTML converter pattern in `/tmp/hex-journals-payload.py`.
+
+## v14 Note schema (map pins)
+
+- Fields are `entryId` (journal entry) + `pageId` (page) — **there is no `journalId` field on Notes**; updates setting it are silently dropped.
+- `textAnchor` must be 0 (BOTTOM = Foundry default) or the label draws on top of the icon.
+- Embedded-collection changes (Scene `levels`) cannot be done via Scene `update` — use `modifyDocument {type:'Level', action:'delete', operation:{parentUuid:'Scene.<sceneId>', ids:[...]}}`.
+- Only 66 of the 100 drawn hexes have journals → 34 map hexes have no pins (expected until placeholder journals are made, if wanted).
 
 ## Content state
 
-- ✅ 204 bestiary NPCs (10 biome folders); 121 journals; 2 scenes (world 66 pins, region 9), Ground levels + initialLevel, imgs → `worlds/brokenworld/Data/maps/` (serving 200; client render unconfirmed).
-- ✅ **Vault bestiary statblocks are now SWADE** (2026-10-13): all 204 creature docs + 10 inline blocks in `Starting Area Bestiary.md` converted to core-book/Fantasy-Companion statblock format by `Tools/swade-statblocks.py` (dry-run/sample/`--only`/`--write`/`--check` modes). Original 2e tables preserved as hidden `<!-- 2e source -->` comments under each statblock. The Hollow and The Well-Harrow hand-polished as ◆ Wild Cards. Pre-conversion snapshot: `backup-2e-statblocks-20261013.tar.gz` (127M, delete once confirmed good).
-- ⚠️ **Foundry actors drift from vault docs** (docs are the more-polished truth): actors gave non-combatants Fighting d4/Parry 4 (docs: no Fighting, Parry 2), actor Toughness values exclude armor-in-total (docs follow book display: total includes Armor), swarms lack the canonical Swarm ability, bosses aren't Wild Cards. Re-sync pass pending.
-- ⚠️ Cleanup: duplicate "Hex Map Design" journal resolved; "Ground" level dups resolved; 0306 contradiction resolved. Grid alignment unverified; fog unconfigured.
-- ⏳ Queued: portraits set-on-actors + doc art embedding (another session was mid-run 2026-10-13); Silken Chain battle scene; 4 level-0 PC actors; Starting Area Bestiary actors; backups; upstream PR; auto-launch test.
+- ✅ 204 bestiary NPCs (10 biome folders); 120 journals (Hex Map Design deduped 2026-10-13, rebuilt as `tY5aayJn4lMW9Z3S`); 2 scenes with single Ground level each (dups removed), grid-EXACT aligned maps + all 75 pins positioned, linked to journals, textAnchor=BOTTOM.
+- ⚠️ Cleanup remaining: 0305 naming (region doc "Rocky Outcrops" vs world "Skyfall Pass" — pre-existing); stale "0306 — The Buried Spire" journal in Foundry (KHmd9YbvailWZOIF, unlinked); fog unconfigured.
+- ⏳ Queued: portraits set-on-actors (awaiting rig output); Silken Chain battle scene; 4 level-0 PC actors; Starting Area Bestiary actors; nightly backups (one manual: rackpi2:/home/luke/brokenworld-backup-20261012.tar.gz); upstream PR; auto-launch test.
 - 🚫 Exclude: LitRPG/, __pycache__/, Hexes/{brace-artifact}/, ._* AppleDouble files.
 
 ## 2e→SWADE mapping (bestiary)
 
-THAC0 19+/–→Fighting d4 … ≤12→d12 (**none if Attacks:None → Parry 2**); HD→Str/Vig d6..d12 (parse FIRST number — "1/2" is ½, not 12); HP 40+/80+→+1/+2 Size; AC ≤0→armor +4 … ≥7→+0 (regex must accept negative AC); Size T→-2 S→-1 M→0 L→+2 H→+3 G→+4; Move 6/9/12/15/18+→Pace 5/6/8/10/12, 3→3, 0→"—" (pure swimmers: "Pace: —" + Aquatic bullet); Morale Fearless→Spirit d10+Fearless ability, ≤7→d4.
-
-**SWADE display conventions (learned from core + Fantasy Companion PDFs)**: Toughness total ALREADY INCLUDES Armor (armor in parens) and full Size value; multi-attack routines = Frenzy/Improved Frenzy edges but "or"-joined attacks ("1 bite or 1 gore") are one attack — no edge; natural weapons "Str+dN" from biggest 2e damage die (ranges "2-8"→2d4); Size labels 4-7 Large (+1 Wound), 8-11 Huge (+2), 12+ Gargantuan; Smarts "(A)" for animals; canonical ability texts exist for Fearless/Construct/Undead/Aquatic/Flight/Burrow/Swarm/Tentacles/Swallow Whole — reuse them verbatim. Multiple agent sessions CAN write the vault concurrently (art-embedder ran mid-batch 2026-10-13): snapshot first, run fast, verify both directions afterward (0 art markers lost, 205/205 converted).
+THAC0 19+/–→Fighting d4 … ≤12→d12 (none if Attacks:None); HD→Str/Vig d6..d12; HP 40+/80+→+1/+2 Size; AC ≤0→armor +4 … ≥7→+0; Size T→-2 S→-1 M→0 L→+2 H→+3 G→+4; Move 6/9/12/15/18+→Pace 5/6/8/10/12 (`Fl`→Flight); Morale Fearless→Spirit d10+Fearless, ≤7→d4; Damage XdY→Str+dN ability text (raw dice preserved).
