@@ -18,6 +18,7 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - Instance: felddy/foundryvtt docker on rackpi2, https://fvtt.lwlt.me (public), core 14.369, license bound to container hostname `fvtt`.
 - World: dir `broken-world` (runtime id sanitized to `brokenworld`), DB at `/srv/fvtt/data/Data/worlds/brokenworld/data/` (nested `Data/Data`).
 - **Asset base = sanitized runtime dir**: upload to `/srv/fvtt/data/Data/worlds/brokenworld/Data/`, reference as `worlds/brokenworld/Data/maps/<file>`. Legacy `worlds/broken-world/` does NOT serve. Verify: `curl -sk --resolve fvtt.lwlt.me:443:192.168.0.189 https://fvtt.lwlt.me/<path>` → 200.
+- **Everything Foundry-served lives under the nested `/srv/fvtt/data/Data/`** (not `/srv/fvtt/data/`): modules → `Data/modules/<id>/`, worlds → `Data/worlds/`, systems → `Data/systems/`. A 500 on a static file that should 404 = file exists but unreadable (ownership); a 404 = wrong path.
 - MCP: `foundry` in pi runs the **lwoollett fork** (`bun ~/repos/foundryvtt-mcp/dist/index.js`): v14.369 Origin fix + actor/folder/scene CRUD (commits 953199d, 27da5a2, 81e4020). User `MCP` (Assistant role). `FOUNDRY_WRITE_ENABLED=true`.
 - World must be ACTIVE (`/api/status`). After restarts may need manual UI launch.
 
