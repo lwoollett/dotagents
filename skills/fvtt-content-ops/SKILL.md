@@ -49,6 +49,9 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 
 ## SWADE actor data model (system 6.0.4)
 
+- Bestiary art: all 204 actors wired — `img` = `bestiary/<biome>/<slug>-full.png`, prototypeToken = `<slug>-token.png`, under `worlds/brokenworld/Data/bestiary/`. Vault slug conventions are mixed (hyphens/underscores per biome) — matching handles both. Applier script: `scripts/apply-creature-images.ts` (idempotent, skips already-correct).
+- **Statblock repair pipeline** (vault Bestiary docs = canonical): audit → diff → apply → enrich+fold. Scripts: `apply-statblock-fixes.ts` (dup removal, missing skills/abilities, stat sync from plan JSON), `enrich-abilities.ts` (stock abilities get templated rules-explainer HTML; unique keep vault prose; flavor dups fold into canonical AFTER enrichment). Pitfalls: md-bold regexes need EXACTLY two asterisks — a tripled `\*` silently matches nothing while the script 'succeeds'; `updateActorAttribute` takes flat dot-paths WITHOUT `system.` prefix; `createActorItem` needs `{type:'inline', item:{...}}`; **test-batch ~5 creatures + Luke sign-off BEFORE any full run**; plan JSONs are session-scoped — regenerate the diff before running.
+
 - `system.attributes.{attr}.die.{sides,modifier}` (+ `smarts.animal:true`), `system.pace.default`, `system.stats.toughness.{value,armor}`, `system.stats.parry.{value,shield}`, `system.stats.size`, `system.wounds.{value,max}`, `system.wildcard`, `system.details.biography.value/notes`.
 - Pin derived stats: `details.autoCalcParry:false` + `autoCalcToughness:false`.
 - Embedded items: skill `{type:"skill",system:{attribute,die:{sides,modifier:0},"wild-die":{sides:6}}}`, ability `{type:"ability",system:{description}}`.
