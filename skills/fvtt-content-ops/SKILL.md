@@ -22,11 +22,12 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - MCP: `foundry` in pi runs the **lwoollett fork** (`bun ~/repos/foundryvtt-mcp/dist/index.js`): v14.369 Origin fix + actor/folder/scene CRUD (commits 953199d, 27da5a2, 81e4020). User `MCP` (Assistant role). `FOUNDRY_WRITE_ENABLED=true`.
 - World must be ACTIVE (`/api/status`). After restarts may need manual UI launch.
 
-## Portraits pipeline (in progress)
+## Bestiary art (DONE — supersedes the ComfyUI rig pipeline for current art)
 
-- **NO ComfyUI on the home network** (standing rule) — generation happens on Luke's work rig (4× RTX PRO 6000).
-- `~/Documents/lwlt/TTRPGs/BrokenWorld/Portraits/` holds: `portraits-pack.jsonl` (204 prompts: 2e-ink style bible from ImageGeneration.md + per-creature Visual Description + posture cue; slugged `file` names match actor names), `comfy-batch.py` (stdlib ComfyUI API driver, resumable, skips existing `out/` files), `README-portraits.md` (run sheet).
-- When `Portraits/out/*.png` returns from the rig: set each actor `img` + `prototypeToken.texture.src` = `worlds/brokenworld/Data/portraits/<file>` (upload first), scripted via the MCP fork (update_actor_attributes patches system + prototypeToken dot-paths).
+- All 204 creatures have ink-style art in the vault (`Bestiary/images/<biome>/<slug>-{full,token}.png`, 408 files ~884MB), wired to actors: `img` = full art (sheet portrait), `prototypeToken.texture.src` = token art (canvas token), under `worlds/brokenworld/Data/bestiary/<biome>/`. Applier: `foundryvtt-mcp/scripts/apply-creature-images.ts` (idempotent).
+- **Gotcha**: `updateActorAttribute` silently ACKs but writes top-level fields (`img`, `prototypeToken.*`) to the wrong `system.*` path — use raw `modifyDocument` Actor updates for top-level fields.
+- Slug conventions in the vault tree are mixed (hyphens vs underscores per biome) — matching handles both.
+- The ComfyUI rig pipeline (`~/Documents/lwlt/TTRPGs/BrokenWorld/Portraits/`) is retained only for future full-color portrait work. NO ComfyUI on the home network (standing rule) — rig only (4× RTX PRO 6000).
 
 ## v14 scene gotchas
 
@@ -50,13 +51,12 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 ## SWADE actor data model (system 6.0.4)
 
 - Bestiary art: all 204 actors wired — `img` = `bestiary/<biome>/<slug>-full.png`, prototypeToken = `<slug>-token.png`, under `worlds/brokenworld/Data/bestiary/`. Vault slug conventions are mixed (hyphens/underscores per biome) — matching handles both. Applier script: `scripts/apply-creature-images.ts` (idempotent, skips already-correct).
-- **Statblock repair pipeline** (vault Bestiary docs = canonical): audit → diff → apply → enrich+fold. Scripts: `apply-statblock-fixes.ts` (dup removal, missing skills/abilities, stat sync from plan JSON), `enrich-abilities.ts` (stock abilities get templated rules-explainer HTML; unique keep vault prose; flavor dups fold into canonical AFTER enrichment). Pitfalls: md-bold regexes need EXACTLY two asterisks — a tripled `\*` silently matches nothing while the script 'succeeds'; `updateActorAttribute` takes flat dot-paths WITHOUT `system.` prefix; `createActorItem` needs `{type:'inline', item:{...}}`; **test-batch ~5 creatures + Luke sign-off BEFORE any full run**; plan JSONs are session-scoped — regenerate the diff before running.
+- **Statblock repair pipeline** (vault Bestiary docs = canonical): audit → diff → apply → enrich+fold. Scripts: `apply-statblock-fixes.ts` (dup removal, missing skills/abilities, stat sync from plan JSON), `enrich-abilities.ts` (stock abilities get templated rules-explainer HTML; unique keep vault prose; flavor dups fold into canonical AFTER enrichment). Pitfalls: md-bold regexes need EXACTLY two asterisks — a tripled `\*` silently matches nothing while the script 'succeeds'; `updateActorAttribute` takes flat dot-paths WITHOUT `system.` prefix; `createActorItem` needs `{type:'inline', item:{...}}`; fold flavor AFTER enrichment or the enrich pass erases folded text; **test-batch ~5 creatures + Luke sign-off BEFORE any full run**; plan JSONs are session-scoped — regenerate the diff before running.
 
 - `system.attributes.{attr}.die.{sides,modifier}` (+ `smarts.animal:true`), `system.pace.default`, `system.stats.toughness.{value,armor}`, `system.stats.parry.{value,shield}`, `system.stats.size`, `system.wounds.{value,max}`, `system.wildcard`, `system.details.biography.value/notes`.
 - Pin derived stats: `details.autoCalcParry:false` + `autoCalcToughness:false`.
 - Embedded items: skill `{type:"skill",system:{attribute,die:{sides,modifier:0},"wild-die":{sides:6}}}`, ability `{type:"ability",system:{description}}`.
-- Socket creates store `system` verbatim; defaults materialize on read.
-- **Statblock repair pipeline** (vault Bestiary docs = canonical): audit → diff → apply → enrich+fold. Scripts in `foundryvtt-mcp/scripts/`: `apply-statblock-fixes.ts` (dup removal, missing skills/abilities, stat sync from plan JSON), `enrich-abilities.ts` (stock abilities get templated rules-explainer HTML; unique keep vault prose; flavor dups fold into canonical). Pitfalls: md-bold regexes need EXACTLY two asterisks — a tripled `\*` silently matches nothing while the script 'succeeds'; fold flavor AFTER enrichment or the enrich pass erases folded text; `updateActorAttribute` takes flat dot-paths WITHOUT `system.` prefix; `createActorItem` needs `{type:'inline', item:{...}}`; **test-batch (~5 creatures) + Luke sign-off BEFORE any full run**; plan JSONs are session-scoped — regenerate the diff before running.
+- Socket creates store `system` verbatim; defaults materialize on read — EXCEPT `wildcard`, `wounds.{value,max}`, `bennies.{value,max}`, which stay undefined and must be set explicitly on socket-created actors (Extra/Wild-Card status breaks otherwise).
 
 ## Bulk import playbook (fork scripts)
 
@@ -81,10 +81,22 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 ## SWADE ability items on NPC sheets
 
 - Only abilities with `system.subtype = 'special'` render in the NPC sheet's Special Abilities list. Without it they don't render there (or post to chat) — **always set subtype='special'** on imported abilities.
-- SWADE binds ability clicks to `data-action='showItem'` → `document.show()` = chat dump. Luke wanted left-click = sheet open, right-click = chat. Solved with the tiny module `~/repos/fvtt-swade-ability-click/` (deployed to rackpi2 modules dir; enable via Manage Modules, GM only).
-- SWADE source: `showItem` → `document.show()` (chat); `openItem` → `sheet.render()` (sheet). Both exist as static actions on SwadeActorSheetV2 (line ~18707 in swade.js).
+- SWADE source: `showItem` → `document.show()` (chat dump); `openItem` → `sheet.render()` (opens sheet). Both exist as static actions on SwadeActorSheetV2.
+- **Luke's preferred click behavior (left = sheet, right = chat)**: the system template does the opposite (`showItem` = chat on left-click). The tiny module `~/repos/fvtt-swade-ability-click/` (repo; deployed to rackpi2 `Data/modules/`) intercepts left-clicks capture-phase on `renderSwadeActorSheet` and opens the sheet; right-click keeps the chat dump. Deployed but not yet enabled via Manage Modules (GM action).
 - Full schema for imported ability items (description, notes, subtype, grantsPowers, charges{...}, actions{count:0}) avoids blank chat cards.
-- **Click behavior**: `subtype:'special'` abilities bind to `data-action='showItem'` → left-click dumps to chat. Luke wants left-click = sheet open, right-click = chat. Module `~/repos/fvtt-swade-ability-click/` (deployed to rackpi2 `Data/modules/`) does capture-phase interception on `renderSwadeActorSheet`; deployed but needs GM to enable via Manage Modules. Playwright automation note: v14 client windows are `.application` containers, not `.window-app`; drive sheets via `game.actors.getName(...).sheet.render(true)` inside `page.evaluate` — DOM locator clicks on directory entries are unreliable.
+- **Playwright automation**: v14 sheet windows are `.application` containers, not `.window-app`. Open sheets via `game.actors.getName(...).sheet.render(true)` inside `page.evaluate`; click via `element.click()` dispatched inside evaluate — Playwright locator clicks on directory entries hang on actionability checks. Drive the join screen via `#join-username`/`#join-password` + `form.requestSubmit()` (button click times out).
+
+## Character & folder creation (v14)
+
+- Character folder `type` must be `Actor` (capitalized) — lowercase fails Folder validation.
+- Level-0 Branded Slave templates: `foundryvtt-mcp/scripts/make-branded-pcs.ts` (folder 'The Branded'; per Progression Mechanics (SWADE): all traits d4, no skills, wildcard:false, wounds.max 1, bennies 0/0, Pace 6, Branded Slave Major hindrance).
+
+## Compendium packs
+
+- Create via browser console in-world: `CompendiumCollection.createCompendium({type:'Item', name:'<id>', label:'<Label>', system:'swade', package:'world'})` — no server socket event exists for pack creation.
+- **`pack.createDocument()` in a browser session returns created docs but does NOT persist them** — they vanish with the session. The reliable import route is server-side `modifyDocument` with `operation.pack = 'world.<pack>'` via the MCP client (verified by LevelDB read-back). Delete the same way (`action:'delete', ids:[...]`).
+- Verify imports in a FRESH browser session — the creating session shows in-memory docs that vanish.
+- `world.broken-world` holds the session-1 set: Salvage/Jury-Rig skills; Branded Slave (canonical) / Scarred Brand / Salt-Sick / Cage-Blind hindrances; six Graduation path edges + salvager line (Scavenger's Eye → Salvage Network / Enchantment Salvage, Jury-Rigger) + Wreck-Diver + Brand-Scarred. Item JSON source is session-scoped (`/tmp/brokenworld-items.json`) — regenerate from the skill before re-importing.
 
 ## v14 Note schema (map pins)
 
@@ -97,7 +109,8 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 
 - ✅ 204 bestiary NPCs (10 biome folders); 120 journals (Hex Map Design deduped 2026-10-13, rebuilt as `tY5aayJn4lMW9Z3S`); 2 scenes with single Ground level each (dups removed), grid-EXACT aligned maps + all 75 pins positioned, linked to journals, textAnchor=BOTTOM.
 - ⚠️ Cleanup remaining: 0305 naming (region doc "Rocky Outcrops" vs world "Skyfall Pass" — pre-existing); stale "0306 — The Buried Spire" journal in Foundry (KHmd9YbvailWZOIF, unlinked); fog unconfigured.
-- ⏳ Queued: portraits set-on-actors (awaiting rig output); Silken Chain battle scene; 4 level-0 PC actors; Starting Area Bestiary actors; nightly backups (one manual: rackpi2:/home/luke/brokenworld-backup-20261012.tar.gz); upstream PR; auto-launch test.
+- ✅ 4 level-0 Branded Slave PCs in 'The Branded' folder (Branded 4471/58102/7713/60429 — all d4, no skills, Extra, 1 wound, Branded Slave hindrance); world.broken-world compendium (18 items); all 204 actors have creature art.
+- ⏳ Queued: statblock repair for the other 199 actors (regenerate plan in-session); Silken Chain battle scene; nightly backups (one manual: rackpi2:/home/luke/brokenworld-backup-20261012.tar.gz); upstream PR; auto-launch test; Class Reworks conversion (design pass with Luke).
 - 🚫 Exclude: LitRPG/, __pycache__/, Hexes/{brace-artifact}/, ._* AppleDouble files.
 
 ## 2e→SWADE mapping (bestiary)
