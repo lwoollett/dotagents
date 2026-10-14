@@ -78,6 +78,12 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - **⚠️ FINAL RESOLUTION: Luke fixed grid alignment manually** (a grid size-scale factor ~0.91 in Scene Config — UI-only, invisible in the scene DB dump) after 5 agent attempts. Agent map re-uploads kept invalidating his calibration. **Rule: when a human is also adjusting the live system, stop editing shared state and coordinate first.** Live: world 1737×1273, region 2002×1396, grid.size 139/364 + Luke's scale. Renderer at margin_x=S + even-row offset reproduces the live PNGs pixel-for-pixel — never re-derive geometry or re-upload maps without re-measuring the live scene first.
 - md→HTML converter pattern in `/tmp/hex-journals-payload.py`.
 
+## Scene backgrounds (v14)
+
+- The fork's `create_scene` writes `img` (v12 field) — v14 uses `scene.background.src`, so created scenes show **no background** until fixed.
+- **`Scene.update({background: {src}})` silently does NOT persist** (ACKs, stays null) — nor does server-side `modifyDocument` Scene-update, nor `update({img, 'background.src'})`. The ONLY reliable route: render `foundry.applications.sheets.SceneConfig`, set the file-picker's inner text input value + dispatch `change` (the picker's JS handler stores it), then dispatch `submit` on `sheet.form`. Verified persistent across sessions.
+- Also: the sheet's `background.src` input has NO `name` attr (it's inside `<file-picker>`); query `sheet.element.querySelector('file-picker input')`.
+
 ## Item icons (compendium)
 
 - Icons generated with the nvidia-image-gen skill (flux-klein, 512×512, ink-etching style prompts matching ImageGeneration.md) — stored at `worlds/brokenworld/Data/brokenworld-icons/<slug>.png`, bound to item `img`.
