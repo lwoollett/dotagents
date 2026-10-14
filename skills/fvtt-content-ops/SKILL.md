@@ -78,6 +78,11 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - **⚠️ FINAL RESOLUTION: Luke fixed grid alignment manually** (a grid size-scale factor ~0.91 in Scene Config — UI-only, invisible in the scene DB dump) after 5 agent attempts. Agent map re-uploads kept invalidating his calibration. **Rule: when a human is also adjusting the live system, stop editing shared state and coordinate first.** Live: world 1737×1273, region 2002×1396, grid.size 139/364 + Luke's scale. Renderer at margin_x=S + even-row offset reproduces the live PNGs pixel-for-pixel — never re-derive geometry or re-upload maps without re-measuring the live scene first.
 - md→HTML converter pattern in `/tmp/hex-journals-payload.py`.
 
+## Tactical battlemaps
+
+- Battlemap hex rendering MUST match Foundry v14 odd-r pointy exactly (0-based): `center(c,r) = (S/2 + c·S + (r%2==0)·S/2, H/2 + r·0.866·S)` — NO extra margin, offset on 0-based EVEN rows. The world/region maps use margin_x=S + Luke's 0.91 grid scale (calibrated); tactical maps use scale 1.0 so use the pure formula. Grid size 64, scenes 1056×663 (15×10).
+- Half-hex misalignment report = origin/margin mismatch, NOT parity (uniform shift vs alternating).
+
 ## Scene backgrounds (v14)
 
 - The fork's `create_scene` writes `img` (v12 field) — v14 uses `scene.background.src`, so created scenes show **no background** until fixed.
