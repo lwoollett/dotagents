@@ -80,8 +80,9 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 
 ## Tactical battlemaps
 
-- Battlemap hex rendering MUST match Foundry v14 odd-r pointy exactly (0-based): `center(c,r) = (S/2 + c·S + (r%2==0)·S/2, H/2 + r·0.866·S)` — NO extra margin, offset on 0-based EVEN rows. The world/region maps use margin_x=S + Luke's 0.91 grid scale (calibrated); tactical maps use scale 1.0 so use the pure formula. Grid size 64, scenes 1056×663 (15×10).
+- Battlemap hex rendering MUST match Foundry v14 odd-r pointy exactly (0-based), VERIFIED via `grid.getCenterPoint` probe: `center(c,r) = (c·S + (r%2==1)·S/2, H/2 + r·0.866·S)` — NO base offset, offset on 0-based ODD rows, cell(0,0) center at pixel (0, H/2). The world/region maps use margin_x=S + Luke's 0.91 grid scale (calibrated); tactical maps use scale 1.0 so use the pure formula. Grid size 64, scenes 1056×663 (15×10).
 - Half-hex misalignment report = origin/margin mismatch, NOT parity (uniform shift vs alternating).
+- NEVER guess the lattice: probe the live grid with `scene.grid.getCenterPoint({x,y})` FIRST — it returns the center of the cell containing that pixel, which pins the origin and row pitch empirically (0.866·S == 0.75·H, easy to confuse).
 
 ## Scene backgrounds (v14)
 
