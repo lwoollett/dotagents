@@ -84,6 +84,7 @@ Use when building/importing content for the BrokenWorld campaign on Luke's Found
 - Half-hex misalignment report = origin/margin mismatch, NOT parity (uniform shift vs alternating).
 - NEVER guess the lattice: probe the live grid with `scene.grid.getCenterPoint({x,y})` FIRST — it returns the center of the cell containing that pixel, which pins the origin and row pitch empirically (0.866·S == 0.75·H, easy to confuse).
 - After lattice-matching, the battlemap scenes still needed **shiftY = −18** (grid offset in scene config) to sit perfectly — the canvas origin vs image origin differs by ~H/4 on these small maps. If a freshly-lattice-matched map is off by a hair vertically, set shiftY −18 before re-rendering anything.
+- FINAL battlemap layout (2026-10-14, verified visually): render lattice at `x = 32 + c·S + (r%2==1)·S/2`, `y = 20 + H/2 + r·0.866·S` (20px top pad bakes the −18 shift; scenes run shiftX=32, shiftY=0), 996×663, border tight to hexes (+4px), tokens placed heroes (4,2) foes (8-10, 2-5).
 
 ## Scene backgrounds (v14)
 
