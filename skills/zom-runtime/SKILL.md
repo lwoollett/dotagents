@@ -1,11 +1,7 @@
----
-name: "zom-runtime"
-description: "Build an app on the zom Managed Object Runtime at ~/repos/zom (Zig 0.17, v0.4.0) — consumer scaffold, model declarations (explicit + auto_ids), auto-increment properties, relationships/inverses/member-key dicts, transactions, collections, freeze/thaw, remote clients (protocol v2), HTTP servers, concurrency, Zig 0.17 traps, testing"
----
 
 ---
 name: "zom-runtime"
-description: "Build an app on the zom Managed Object Runtime at ~/repos/zom (Zig 0.17, v0.4.0) — consumer scaffold, model declarations (explicit + auto_ids), auto-increment properties, relationships/inverses/member-key dicts, transactions, collections, freeze/thaw, remote clients (protocol v2), HTTP servers, concurrency, Zig 0.17 traps, testing"
+description: "Build an app on the zom Managed Object Runtime at ~/repos/zom (Zig 0.17, v1.0.0) — consumer scaffold, model declarations (explicit + auto_ids), auto-increment properties, relationships/inverses/member-key dicts, transactions, collections, freeze/thaw, bulk streams (streamInstances/loadChunked), durability modes, remote clients (protocol v19), fork/clone restore, HTTP servers, concurrency, Zig 0.17 traps, testing"
 ---
 
 # Working with the zom Managed Object Runtime (Zig 0.17)
@@ -18,11 +14,14 @@ runtime itself, read the repo's own `AGENTS.md` (extension procedure,
 hard design rules, Zig/SQLite gotchas) — it is the authoritative
 in-repo guide.
 
-## Runtime facts (v0.4.0)
+## Runtime facts (v1.0.0)
 
-- Version: `build.zig.zon` `.version` and `zom.version` ("0.4.0");
-  wire compatibility is gated by `zom.protocol.protocol_version` (2 —
-  `create_object` responses carry assigned auto-increment pairs).
+- Version: `build.zig.zon` `.version` and `zom.version` ("1.0.0");
+  wire compatibility is gated by `zom.protocol.protocol_version` (19).
+  Durability: `OpenOptions.durability` `.full` (default) / `.normal`.
+  Bulk: `tx.streamInstances(T)`, `streamInstancesFiltered(T, .{ .after_serial = N })`,
+  `Database.loadChunked`, `Limits.scan_friendly`. Restore modes: recovery
+  (backupTo) + fork/clone (`Database.forkTo` — fresh identity + ref rebase).
   Commands: `zig build test`, `zig build -Doptimize=ReleaseSafe test`,
   `zig build run` (embedded demo), `zig build bench`, `zig build
   examples`.
