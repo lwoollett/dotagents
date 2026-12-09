@@ -322,7 +322,6 @@ def build_body(model_cfg: dict, prompt: str, width: int, height: int,
             "width":   width,
             "height":  height,
             "steps":   steps if steps is not None else model_cfg["default_steps"],
-            "seed":    seed,
             "samples": 1,
         }
         if cfg_scale is not None and cfg_scale != model_cfg["cfg_fixed"]:

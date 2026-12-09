@@ -1,9 +1,6 @@
 ---
-name: ado-pr-review
-description: Review an Azure DevOps pull request READ-ONLY and deliver the review as feedback in chat — never post to Azure. Accepts a dev.azure.com PR link, a bare PR number, a branch name, or "my prs". Use when the user asks to review/critique an ADO PR, pastes an Azure DevOps pull-request link or PR number/id, asks "what needs my review", "find PRs associated with me", or wants PR feedback without posting it. Includes a CLI fallback (az + REST + local git) for when ADO MCP tools are not mounted.
-version: 1.0.0
-user-invocable: true
-argument-hint: "[PR link | PR number | branch | 'my prs']"
+name: "ado-pr-review"
+description: "Review an Azure DevOps pull request READ-ONLY and deliver the review as feedback in chat — never post to Azure. Accepts a dev.azure.com PR link, a bare PR number, a branch name, or \"my prs\". Use when the user asks to review/critique an ADO PR, pastes an Azure DevOps pull-request link or PR number/id, asks \"what needs my review\", \"find PRs associated with me\", or wants PR feedback without posting it. Includes a CLI fallback (az + REST + local git) for when ADO MCP tools are not mounted."
 ---
 
 # Azure DevOps PR Review (read-only, chat feedback)
@@ -30,13 +27,22 @@ Review a pull request in the `JadeSoftware` Azure DevOps org and report findings
 
 - **Siblings:** `ado-boards` (confirmation-gated board writes — the only ADO skill that writes) · `ado-pipelines` (read-only CI triage; its pi MCP tool-naming note applies here too).
 - **Org:** `JadeSoftware` · **Project:** `AskJ` (all repos below live here)
-- **Repo → local checkout map** (use local `git` for diffs when available — fastest, gives the real diff):
+- **Repo → local checkout map** (use local `git` for diffs when available — fastest, gives the real diff; verified Dec 2026):
   | ADO repo | Local path | Default branch |
   |---|---|---|
-  | `PrivateAI.API` | `~/Storage/repos/PrivateAI/API` | `main` |
-  | `PrivateAI.WebUI` | `~/Storage/repos/PrivateAI/Web` | `main` |
-  | `PrivateAI.Infrastructure` | `~/Storage/repos/PrivateAI/Infrastructure` | `master` |
-- Other repos exist and are possibly locally checked out, but these are the main ones. an ls of ~/Storage/repos will be helpful, but we're normally working inside an agent dir anyway.
+  | `AskJ.MCP`, `AskJ-WebUI`, `AskJ-API-Python`, `AskJ-EmailValidation`, `AskMadcap`, `TeamsBot` | `~/repos/AskX/<repo>` | `main` |
+  | `PrivateAI.API` | `~/repos/PrivateAI/PrivateAI.API` (remote `git@ssh.dev.azure.com:v3/JadeSoftware/AskJ/PrivateAI.API`) | `main` |
+  | `PrivateAI.WebUI`, `PrivateAI.Infrastructure` | no local checkout | `main` / `master` |
+- Local main can sit BEHIND origin (stale checkout) — always `git fetch origin` and diff against the PR's `lastMergeTargetCommit`, not local main.
+- No local checkout? Clone to /tmp for the diff: `git clone git@ssh.dev.azure.com:v3/JadeSoftware/AskJ/<repo> /tmp/<repo> && git -C /tmp/<repo> fetch origin <source-sans-refs/heads/> && git -C /tmp/<repo> diff <target>...origin/<source>`. SSH v3 URL format works here; the HTTPS remoteUrl from `az repos list` needs auth.
+- Fresh clones have no venv/node_modules/restore — expect false-positive import diagnostics (Pyright, TS `$lib`, C# xunit) until deps are installed; `dotnet restore` clears the C# ones. Don't chase them; verify with a build/test instead.
+- Other repos exist and are possibly locally checked out (`ls ~/repos` helps), but the table covers the known ones. User repo names are fuzzy — enumerate with `az repos list` rather than guessing.
+
+### Local verification gotchas — PrivateAI.API (verified Dec 2026)
+
+- **Worktree location matters:** build/test in a worktree at a repo-sibling path (e.g. `git worktree add ~/repos/PrivateAI/<name>-wt <sha>`). Cold worktrees under **/tmp cannot compile the test project** (CS0234/CS0246 — transitive ASP.NET Core framework + package references fail to resolve); the identical code builds clean from a repo-sibling path.
+- **Runtime roll-forward:** only .NET 8 and 11 runtimes are installed — `dotnet test` on the net10.0 project needs `DOTNET_ROLL_FORWARD=Major`.
+- **Baseline analyzer errors:** SDK 11.0.100 emits ~38 CA errors (CA1860/CA1861, mostly `Migrations/InitialCreate`) on main AND feature branches, so the AGENTS.md "0 warnings" expectation no longer holds locally. To prove a PR's build delta: `dotnet build AskJ.Api.sln 2>&1 | grep -oE "error [A-Z0-9]+" | sort | uniq -c` for BOTH the target and source commits, then diff the sets — identical = clean delta. Pass `-p:RunAnalyzers=false` to get past the baseline errors when running tests.
 
 ## INPUT PARSING
 
@@ -77,8 +83,8 @@ Read prior comments; reference them in your review ("already flagged: …"). If 
   git -C <path> diff <target>...origin/<source> --stat          # overview
   git -C <path> diff <target>...origin/<source>                  # full diff
   ```
-  Use `<target>`/`<source>` from the PR's `targetRefName`/`sourceRefName` minus the `refs/heads/` prefix.
-- **Else (no local checkout):** `get` with `includeChangedFiles:true` for the file list, then `ado_repo_file` to read each file at `lastMergeSourceCommit`. Note that a true unified diff may be unavailable — read full file content and reason about it.
+  Use `<target>`/`<source>` from the PR's `targetRefName`/`sourceRefName` minus the `refs/heads/` prefix (or the raw `lastMergeTargetCommit`/`lastMergeSourceCommit` ids — safer when local main is stale).
+- **Else (no local checkout):** `get` with `includeChangedFiles:true` for the file list, then `ado_repo_file` to read each file at `lastMergeSourceCommit`. Note that a true unified diff may be unavailable — read full file content and reason about it. (Or clone to /tmp as per PROJECT CONTEXT for a real diff.)
 
 ### 4. (Optional) CI status
 `ado_pipelines_build { ... }` for the source branch — note failing checks in the review if relevant.
@@ -89,13 +95,14 @@ Read prior comments; reference them in your review ("already flagged: …"). If 
 
 These come from the repo's `AGENTS.md`; apply the ones relevant to the touched files:
 
-**API (PrivateAI.API, C# / .NET Azure Functions):**
+**API (PrivateAI.API, C# / .NET):**
 - **EF Core migrations — the #1 check.** Any `Data/Entities/*` or `AskJDbContext` change MUST ship a migration (`dotnet ef migrations add <Name>` → a `<ts>_<Name>.cs` + `.Designer.cs`). A **snapshot-only** change (`ModelSnapshot.cs` edited with no migration file) is a **P0**: `MigrateAsync()` never creates the column → runtime `PostgresException: column does not exist`, and chat creation/reads 500. Note that **unit tests run on SQLite/InMemory and will NOT catch this** — green tests ≠ safe prod.
 - Soft deletes: chats use `DeletedAt`/`HiddenAt`/`ArchivedAt` — never hard-delete.
-- Triggers are `AuthorizationLevel.Anonymous`; auth is manual via `AuthService` — verify every new endpoint auth-checks the user/tenant.
+- Auth is manual via `AuthService` in each controller action — verify every new endpoint auth-checks the user/tenant.
 - Naming: DB tables/columns `snake_case`; C# `PascalCase`; JSON `camelCase`.
-- Tenant isolation: global query filters on `OrganizationId`; `ExecuteUpdateAsync` respects them — verify write paths stay tenant-scoped.
+- Tenant isolation: Postgres RLS + `OrganizationId` scoping — verify write paths stay tenant-scoped.
 - Cross-repo contract changes: removing/altering an SSE event or API response shape is a breaking change for the WebUI — flag that a paired Web PR is required.
+- **Guardian/streaming turns:** `BeginTurnAsync` returns `Enforce:false` for Phase-2 (MCP continuation) turns — any new code reusing `state.EnforceGuardian` inherits that exemption; check new guardian features actually enforce in phase 2 (PR #1981 shipped with this hole).
 
 **Web (PrivateAI.WebUI, Bun + React):**
 - Bun runtime, **not** Node (package manager is `bun`). Custom SPA routing via `history.pushState` — **no react-router**. `useApiFetch` for API calls (auto `API_BASE` + 401 refresh) — flag raw `fetch` without it. Tokens in `localStorage`. Tailwind v4 semantic classes.
@@ -169,13 +176,13 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 Route MUST include `/repositories/<repo>/` — omitting it returns an HTML 404. Parse with jq: `.value[] | select(.status!="unknown")`, comments under `.comments[]`.
 
 ### 3. Diff
-Prefer a local checkout (`ls ~/repos`, e.g. Evaluation → ~/repos/Evaluation):
+Prefer a local checkout (`ls ~/repos`, e.g. Evaluation → ~/repos/Evaluation; AskJ-family repos → `~/repos/AskX/<repo>`; PrivateAI.API → `~/repos/PrivateAI/PrivateAI.API`):
 ```bash
 git -C <path> fetch origin <source-sans-refs/heads/>
 git -C <path> diff <target>...origin/<source> --stat
 git -C <path> diff <target>...origin/<source> -- ':!*.lock' > /tmp/pr.diff   # exclude lockfiles
 ```
-Branch source files without checkout: `git show origin/<source>:<path>`.
+Branch source files without checkout: `git show origin/<source>:<path>` — or clone to /tmp per PROJECT CONTEXT.
 
 ### 4. CI (optional)
 `.../_apis/build/builds?branchName=refs/heads/<source>&$top=5&api-version=7.1` with same bearer token.
